@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WasteIQ — Smart Bin Management</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!-- Leaflet CSS + JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+/* ========== ALL DASHBOARD STYLES (unchanged from previous working version) ========== */
+:root {
+  --bg:        #07090d;
+  --s1:        #0d1117;
+  --s2:        #131920;
+  --s3:        #192028;
+  --border:    #1e2d38;
+  --border2:   #26394a;
+  --text:      #e2eaf0;
+  --muted:     #526a7a;
+  --dim:       #2a3d4a;
+  --green:     #2aff9e;
+  --green-dim: rgba(42,255,158,0.09);
+  --green-b:   rgba(42,255,158,0.22);
+  --orange:    #ff8c42;
+  --orange-dim:rgba(255,140,66,0.09);
+  --orange-b:  rgba(255,140,66,0.22);
+  --red:       #ff4560;
+  --red-dim:   rgba(255,69,96,0.09);
+  --red-b:     rgba(255,69,96,0.22);
+  --blue:      #38b2ff;
+  --blue-dim:  rgba(56,178,255,0.09);
+  --blue-b:    rgba(56,178,255,0.22);
+  --yellow:    #ffc840;
+  --admin-c:   #2aff9e;
+  --col-c:     #ff8c42;
+  --nav-w:     220px;
+  --top-h:     52px;
+  --font-h: 'Syne', sans-serif;
+  --font-b: 'DM Sans', sans-serif;
+  --font-m: 'DM Mono', monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{height:100%;font-size:14px}
+body{background:var(--bg);color:var(--text);font-family:var(--font-b);height:100%;overflow:hidden}
+button{font-family:var(--font-b);cursor:pointer;border:none;background:none}
+input,select,textarea{font-family:var(--font-b);outline:none}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* AUTH CARD (unchanged) */
+#auth-container {
+  position: fixed; inset: 0; z-index: 1000;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.auth-card {
+  width: 960px; max-width: 100%;
+  height: 580px;
+  background: var(--s1);
+  border: 1px solid var(--border2);
+  border-radius: 24px;
+  overflow: hidden;
+  display: flex;
+  z-index: 1001;
+}
+.form-side { width: 50%; flex-shrink: 0; position: relative; overflow: hidden; }
+.form-strip { display: flex; width: 200%; height: 100%; transition: transform .65s cubic-bezier(.77,0,.18,1); }
+.form-strip.show-signup { transform: translateX(-50%); }
+.form-pane { width: 50%; height: 100%; padding: 40px 44px; display: flex; flex-direction: column; justify-content: center; overflow-y: auto; flex-shrink: 0; }
+.info-side { width: 50%; flex-shrink: 0; border-left: 1px solid var(--border2); background: var(--s2); overflow: hidden; }
+.info-strip { display: flex; flex-direction: column; height: 200%; transition: transform .65s cubic-bezier(.77,0,.18,1); }
+.info-strip.show-signup { transform: translateY(-50%); }
+.info-pane { height: 50%; display: flex; align-items: center; justify-content: center; padding: 36px 44px; position: relative; overflow: hidden; flex-shrink: 0; }
+.info-pane::before {
+  content: ''; position: absolute; width: 480px; height: 480px; border-radius: 50%;
+  border: 1px solid var(--green-b); opacity: .1; animation: spin 22s linear infinite;
+  top: 50%; left: 50%; transform: translate(-50%,-50%);
+}
+.info-pane::after {
+  content: ''; position: absolute; width: 300px; height: 300px; border-radius: 50%;
+  border: 1px solid var(--green-b); opacity: .07; animation: spin 14s linear infinite reverse;
+  top: 50%; left: 50%; transform: translate(-50%,-50%);
+}
+@keyframes spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
+.info-content { position: relative; z-index: 2; text-align: center; width: 100%; }
+.info-logo { font-family: var(--font-h); font-size: 30px; font-weight: 800; color: var(--green); letter-spacing: .5px; margin-bottom: 4px; }
+.info-logo span { color: var(--text); }
+.info-tag { font-family: var(--font-m); font-size: 9px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted); margin-bottom: 24px; display: block; }
+.info-heading { font-family: var(--font-h); font-size: 21px; font-weight: 700; letter-spacing: -.3px; margin-bottom: 10px; }
+.info-body { font-size: 12px; color: var(--muted); line-height: 1.75; margin-bottom: 22px; }
+.feat-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 24px; text-align: left; }
+.feat-item { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--muted); }
+.feat-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); flex-shrink: 0; opacity: .8; }
+.info-btn { padding: 10px 26px; border-radius: 30px; border: 1.5px solid var(--green-b); background: transparent; color: var(--green); font-family: var(--font-h); font-size: 13px; font-weight: 700; cursor: pointer; transition: all .22s; }
+.info-btn:hover { background: var(--green-dim); transform: translateY(-1px); }
+
+.brand { font-family: var(--font-h); font-size: 19px; font-weight: 800; color: var(--green); display: flex; align-items: center; gap: 8px; margin-bottom: 26px; }
+.brand span { color: var(--text); }
+.brand-icon { width: 26px; height: 26px; border-radius: 7px; background: var(--green-dim); border: 1px solid var(--green-b); display: flex; align-items: center; justify-content: center; }
+.form-heading { font-family: var(--font-h); font-size: 26px; font-weight: 800; letter-spacing: -.5px; margin-bottom: 5px; }
+.form-heading em { font-style: normal; color: var(--green); }
+.form-sub { font-size: 12px; color: var(--muted); margin-bottom: 22px; }
+.role-row { display: flex; gap: 8px; margin-bottom: 18px; }
+.role-chip { flex: 1; padding: 8px; border-radius: 9px; border: 1px solid var(--border2); background: var(--s2); cursor: pointer; text-align: center; transition: all .2s; }
+.role-chip.r-admin { border-color: var(--green-b); background: var(--green-dim); }
+.role-chip.r-collector { border-color: var(--orange-b); background: var(--orange-dim); }
+.rc-name { font-family: var(--font-h); font-size: 11px; font-weight: 700; margin-top: 3px; }
+.role-chip.r-admin .rc-name { color: var(--green); }
+.role-chip.r-collector .rc-name { color: var(--orange); }
+.rc-sub { font-size: 9px; color: var(--muted); font-family: var(--font-m); }
+.field { margin-bottom: 12px; }
+.field label { display: block; font-family: var(--font-m); font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.field-wrap { position: relative; }
+.field-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); opacity: .4; pointer-events: none; }
+.field input, .field select { width: 100%; padding: 10px 13px 10px 40px; background: var(--s2); border: 1px solid var(--border2); border-radius: 9px; color: var(--text); font-size: 13px; outline: none; transition: all .15s; }
+.field input:focus, .field select:focus { border-color: var(--green-b); background: var(--s3); }
+.field-error { font-family: var(--font-m); font-size: 9px; color: var(--red); margin-top: 3px; display: none; }
+.field.err input, .field.err select { border-color: var(--red-b); }
+.field.err .field-error { display: block; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pw-eye { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; color: var(--muted); transition: color .15s; padding: 2px; }
+.pw-eye:hover { color: var(--green); }
+.forgot-link { font-family: var(--font-m); font-size: 9px; color: var(--muted); background: none; border: none; cursor: pointer; float: right; transition: color .15s; }
+.forgot-link:hover { color: var(--green); }
+.submit-btn { width: 100%; padding: 11px; border-radius: 10px; border: none; font-family: var(--font-h); font-size: 14px; font-weight: 700; cursor: pointer; transition: all .2s; margin-top: 6px; }
+.submit-btn:hover { transform: translateY(-1px); opacity: .9; }
+.btn-green { background: var(--green); color: #07090d; }
+.btn-orange { background: var(--orange); color: #07090d; }
+.btn-loading { opacity: .7; pointer-events: none; }
+.switch-row { text-align: center; font-size: 12px; color: var(--muted); margin-top: 14px; }
+.switch-btn { color: var(--green); background: none; border: none; cursor: pointer; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; }
+.switch-btn:hover { opacity: .7; }
+.ok-bar { background: var(--green-dim); border: 1px solid var(--green-b); border-radius: 8px; padding: 9px 13px; font-family: var(--font-m); font-size: 10px; color: var(--green); display: none; text-align: center; margin-bottom: 10px; animation: slideDown .3s ease; }
+@keyframes slideDown { from{opacity:0;transform:translateY(-5px)} to{opacity:1;transform:translateY(0)} }
+
+@media (max-width: 680px) {
+  .auth-card { flex-direction: column; width: 100%; height: 100vh; border-radius: 0; border: none; }
+  .form-side { width: 100%; height: 100%; }
+  .info-side { display: none; }
+  .form-pane { padding: 32px 24px; }
+  .two-col { grid-template-columns: 1fr; gap: 0; }
+}
+
+/* DASHBOARD LAYOUT */
+#app { display: none; height: 100vh; flex-direction: column; }
+#app.visible { display: flex; }
+.topbar {
+  height: var(--top-h); flex-shrink: 0;
+  background: var(--s1); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 18px; gap: 12px;
+  position: relative; z-index: 50;
+}
+.hamburger {
+  display: none; width: 36px; height: 36px; border-radius: 8px;
+  border: 1px solid var(--border2); background: var(--s2);
+  align-items: center; justify-content: center; flex-shrink: 0;
+  flex-direction: column; gap: 4px;
+}
+.hamburger span { display: block; width: 16px; height: 1.5px; background: var(--muted); border-radius: 1px; transition: all .3s; }
+.hamburger.open span:nth-child(1){transform:translateY(5.5px) rotate(45deg)}
+.hamburger.open span:nth-child(2){opacity:0}
+.hamburger.open span:nth-child(3){transform:translateY(-5.5px) rotate(-45deg)}
+.top-logo { font-family: var(--font-h); font-size: 18px; font-weight: 800; color: var(--green); letter-spacing: .5px; white-space: nowrap; }
+.top-logo span { color: var(--text); }
+.top-role-badge {
+  font-family: var(--font-m); font-size: 10px; letter-spacing: 1.5px;
+  padding: 3px 10px; border-radius: 20px; border: 1px solid;
+  white-space: nowrap;
+}
+.trb-admin{color:var(--green);border-color:var(--green-b);background:var(--green-dim)}
+.trb-collector{color:var(--orange);border-color:var(--orange-b);background:var(--orange-dim)}
+.top-spacer{flex:1}
+.top-live{display:flex;align-items:center;gap:6px;font-family:var(--font-m);font-size:11px;color:var(--green)}
+.live-dot{width:6px;height:6px;background:var(--green);border-radius:50%;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.8)}}
+.top-clock{font-family:var(--font-m);font-size:12px;color:var(--muted);white-space:nowrap}
+.top-avatar{
+  width:32px;height:32px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;flex-shrink:0;
+}
+.av-admin{background:var(--green);color:#07090d}
+.av-collector{background:var(--orange);color:#07090d}
+.top-logout{
+  padding:5px 12px;border-radius:7px;border:1px solid var(--border2);
+  background:transparent;color:var(--muted);font-size:11px;
+  font-family:var(--font-m);transition:all .15s;white-space:nowrap;
+}
+.top-logout:hover{border-color:var(--red-b);color:var(--red);background:var(--red-dim)}
+
+.body-wrap{display:flex;flex:1;overflow:hidden}
+.sidebar{
+  width:var(--nav-w);flex-shrink:0;
+  background:var(--s1);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow-y:auto;
+  transition:transform .3s ease,width .3s ease;
+}
+.nav-group{padding:12px 10px 4px}
+.nav-section-label{
+  font-family:var(--font-m);font-size:9px;letter-spacing:2px;
+  color:var(--dim);text-transform:uppercase;padding:6px 8px 3px;
+}
+.nav-item{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 10px;border-radius:8px;cursor:pointer;
+  font-size:13px;color:var(--muted);transition:all .15s;
+  border:1px solid transparent;white-space:nowrap;position:relative;
+}
+.nav-item:hover{background:var(--s2);color:var(--text)}
+.nav-item.active{background:var(--green-dim);color:var(--green);border-color:var(--green-b)}
+.nav-item.active-col{background:var(--orange-dim);color:var(--orange);border-color:var(--orange-b)}
+.nav-icon{width:16px;height:16px;flex-shrink:0;opacity:.7}
+.nav-item.active .nav-icon,.nav-item.active-col .nav-icon{opacity:1}
+.nav-badge{
+  margin-left:auto;background:var(--red);color:#fff;
+  font-size:9px;font-family:var(--font-m);
+  padding:1px 6px;border-radius:10px;min-width:18px;text-align:center;
+}
+.sidebar-foot{margin-top:auto;padding:12px;border-top:1px solid var(--border)}
+.sf-row{display:flex;justify-content:space-between;padding:3px 4px;font-size:11px;color:var(--muted)}
+.sf-val{font-family:var(--font-m);color:var(--text);font-size:11px}
+.sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;}
+
+.content{flex:1;overflow-y:auto;padding:24px;display:flex;flex-direction:column;gap:20px}
+
+/* DASHBOARD COMPONENTS */
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.page-title{font-family:var(--font-h);font-size:22px;font-weight:800;letter-spacing:-.5px}
+.page-title em{font-style:normal;color:var(--green)}
+.page-title.col em{color:var(--orange)}
+.page-sub{font-size:13px;color:var(--muted);margin-top:4px;font-weight:300}
+.primary-btn{display:flex;align-items:center;gap:8px;padding:9px 18px;border-radius:9px;font-family:var(--font-h);font-size:13px;font-weight:700;letter-spacing:.3px;transition:all .2s;flex-shrink:0}
+.pb-green{background:var(--green);color:#07090d}
+.pb-green:hover{opacity:.85;transform:translateY(-1px)}
+.pb-orange{background:var(--orange);color:#07090d}
+.card{background:var(--s1);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.card-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-family:var(--font-h);font-size:13px;font-weight:700;letter-spacing:.2px}
+.card-sub{font-family:var(--font-m);font-size:9px;color:var(--muted);letter-spacing:.5px}
+.card-body{padding:14px 16px}
+.stats-grid{display:grid;gap:12px}
+.stats-grid.g4{grid-template-columns:repeat(4,1fr)}
+.stats-grid.g3{grid-template-columns:repeat(3,1fr)}
+.stats-grid.g2{grid-template-columns:repeat(2,1fr)}
+.stat-card{background:var(--s1);border:1px solid var(--border);border-radius:11px;padding:14px 16px}
+.stat-label{font-family:var(--font-m);font-size:9px;letter-spacing:1.5px;color:var(--muted);text-transform:uppercase;margin-bottom:6px}
+.stat-val{font-family:var(--font-h);font-size:28px;font-weight:800;line-height:1}
+.stat-val.r{color:var(--red)}
+.stat-val.g{color:var(--green)}
+.stat-val.o{color:var(--orange)}
+.stat-val.b{color:var(--blue)}
+.stat-footer{font-size:11px;color:var(--muted);margin-top:5px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-family:var(--font-m);font-size:10px;border:1px solid}
+.pill-r{color:var(--red);border-color:var(--red-b);background:var(--red-dim)}
+.pill-g{color:var(--green);border-color:var(--green-b);background:var(--green-dim)}
+.pill-o{color:var(--orange);border-color:var(--orange-b);background:var(--orange-dim)}
+.pill-b{color:var(--blue);border-color:var(--blue-b);background:var(--blue-dim)}
+.fill-wrap{display:flex;align-items:center;gap:7px}
+.fill-track{height:4px;background:var(--border2);border-radius:2px;overflow:hidden;flex:1;min-width:40px}
+.fill-inner{height:100%;border-radius:2px;transition:width .5s ease}
+.fill-pct{font-family:var(--font-m);font-size:11px;min-width:34px;text-align:right}
+.data-table{width:100%;border-collapse:collapse}
+.data-table th{background:var(--s2);font-family:var(--font-m);font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);padding:9px 14px;text-align:left;border-bottom:1px solid var(--border)}
+.data-table td{padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:var(--s2)}
+.td-name{font-weight:500}
+.td-area{font-size:11px;color:var(--muted);font-family:var(--font-m);margin-top:2px}
+.row-act{display:flex;gap:5px}
+.row-btn{padding:4px 10px;border-radius:5px;border:1px solid var(--border2);font-family:var(--font-m);font-size:9px;color:var(--muted);background:transparent;transition:all .15s;cursor:pointer}
+.row-btn:hover{border-color:var(--green-b);color:var(--green);background:var(--green-dim)}
+.row-btn.danger:hover{border-color:var(--red-b);color:var(--red);background:var(--red-dim)}
+.alert-item{display:flex;gap:10px;padding:10px 12px;border-radius:9px;margin-bottom:6px;border:1px solid var(--border);background:var(--s2);transition:all .2s}
+.alert-item.full{border-color:var(--red-b);background:var(--red-dim)}
+.alert-item.warn{border-color:var(--orange-b);background:var(--orange-dim)}
+.al-dot{width:7px;height:7px;border-radius:50%;margin-top:3px;flex-shrink:0}
+.al-msg{font-size:12px;line-height:1.5}
+.al-time{font-family:var(--font-m);font-size:9px;color:var(--muted);margin-top:2px}
+.al-btn{margin-left:auto;flex-shrink:0;padding:4px 10px;border:1px solid var(--border2);border-radius:6px;font-family:var(--font-m);font-size:9px;color:var(--muted);background:transparent;transition:all .15s;cursor:pointer}
+.al-btn:hover{border-color:var(--green-b);color:var(--green);background:var(--green-dim)}
+.empty-state{text-align:center;padding:24px 16px;font-family:var(--font-m);font-size:11px;color:var(--muted)}
+.mini-chart{display:flex;align-items:flex-end;gap:3px;height:48px}
+.mc-bar{flex:1;border-radius:3px 3px 0 0;min-height:4px;cursor:pointer;transition:opacity .15s}
+.mc-labels{display:flex;gap:3px;margin-top:5px}
+.mc-lbl{flex:1;font-family:var(--font-m);font-size:8px;color:var(--muted);text-align:center}
+.map-panel{border-radius:12px;overflow:hidden;border:1px solid var(--border);position:relative;height:320px;background:#050a08;min-height:280px}
+#leaflet-map { height: 100%; width: 100%; background: #050a08; min-height: 280px; }
+.map-controls{position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:10}
+.map-ctrl-btn{padding:5px 12px;background:var(--s1);border:1px solid var(--border2);color:var(--muted);border-radius:6px;font-family:var(--font-m);font-size:10px;cursor:pointer;transition:all .15s}
+.map-ctrl-btn:hover,.map-ctrl-btn.on{background:var(--green-dim);border-color:var(--green-b);color:var(--green)}
+.map-ctrl-btn.on-col{background:var(--orange-dim);border-color:var(--orange-b);color:var(--orange)}
+.map-legend{position:absolute;bottom:12px;left:12px;background:var(--s1);border:1px solid var(--border2);border-radius:9px;padding:10px 14px;z-index:10}
+.ml-row{display:flex;align-items:center;gap:7px;font-size:11px;margin-bottom:4px}
+.ml-dot{width:9px;height:9px;border-radius:50%}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--s1);border:1px solid var(--border2);border-radius:16px;width:100%;max-width:500px;max-height:90vh;overflow-y:auto;animation:popIn .2s ease}
+@keyframes popIn{from{transform:scale(.95);opacity:0}to{transform:scale(1);opacity:1}}
+.modal-head{display:flex;justify-content:space-between;align-items:center;padding:18px 22px;border-bottom:1px solid var(--border)}
+.modal-title{font-family:var(--font-h);font-size:17px;font-weight:800}
+.modal-close-btn{width:28px;height:28px;border-radius:7px;border:1px solid var(--border2);background:transparent;color:var(--muted);font-size:16px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.modal-close-btn:hover{border-color:var(--red-b);color:var(--red)}
+.modal-body{padding:20px 22px}
+.form-field{margin-bottom:14px}
+.form-field label{display:block;font-size:11px;color:var(--muted);font-family:var(--font-m);letter-spacing:.5px;margin-bottom:5px}
+.form-field label .req{color:var(--red);margin-left:2px}
+.form-field input,.form-field select{width:100%;padding:9px 12px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:13px}
+.form-field input:focus,.form-field select:focus{border-color:var(--green)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-hint{font-size:10px;color:var(--muted);font-family:var(--font-m);margin-top:4px}
+.modal-foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 22px;border-top:1px solid var(--border)}
+.mf-cancel{padding:8px 16px;border-radius:7px;border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:var(--font-m);font-size:11px;cursor:pointer}
+.mf-cancel:hover{color:var(--text)}
+.mf-submit{padding:9px 22px;background:var(--green);color:#07090d;border-radius:7px;font-family:var(--font-h);font-size:13px;font-weight:700;cursor:pointer}
+.mf-submit:hover{opacity:.85}
+.success-modal{text-align:center;padding:10px 0 4px}
+.sm-icon{width:52px;height:52px;border-radius:50%;border:2px solid var(--green);background:var(--green-dim);display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.sm-title{font-family:var(--font-h);font-size:18px;font-weight:800;color:var(--green);margin-bottom:6px}
+.sm-sub{font-size:13px;color:var(--muted);line-height:1.7}
+.sm-code{font-family:var(--font-m);font-size:11px;background:var(--s2);border:1px solid var(--border2);border-radius:8px;padding:12px 14px;margin:14px 0;text-align:left;line-height:2;color:var(--muted)}
+.task-card{background:var(--s2);border:1px solid var(--border);border-radius:11px;padding:14px;margin-bottom:8px;transition:all .2s}
+.task-card:hover{border-color:var(--orange-b);background:var(--orange-dim)}
+.task-card.done{opacity:.4;pointer-events:none}
+.tc-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.tc-icon{width:38px;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.tc-name{font-size:13px;font-weight:500}
+.tc-loc{font-size:11px;color:var(--muted);font-family:var(--font-m);margin-top:1px}
+.tc-fill{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.tc-bar-track{flex:1;height:6px;background:var(--border2);border-radius:3px;overflow:hidden}
+.tc-bar-inner{height:100%;border-radius:3px;transition:width .5s}
+.tc-pct{font-family:var(--font-h);font-size:15px;font-weight:800;min-width:40px;text-align:right}
+.tc-actions{display:flex;gap:7px}
+.tc-btn{flex:1;padding:8px;border-radius:8px;font-family:var(--font-h);font-size:12px;font-weight:700;letter-spacing:.3px;border:1px solid;transition:all .2s;text-align:center;cursor:pointer}
+.tc-primary{background:var(--orange);border-color:var(--orange);color:#07090d}
+.tc-primary:hover{opacity:.85}
+.tc-secondary{background:transparent;border-color:var(--border2);color:var(--muted)}
+.tc-secondary:hover{border-color:var(--orange-b);color:var(--orange);background:var(--orange-dim)}
+.done-badge{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-m);font-size:9px;color:var(--green);background:var(--green-dim);border:1px solid var(--green-b);padding:3px 9px;border-radius:10px}
+.route-bar{display:flex;align-items:center;gap:12px;background:var(--orange-dim);border:1px solid var(--orange-b);border-radius:10px;padding:12px 16px;margin-bottom:12px}
+.rb-text{flex:1}
+.rb-title{font-size:13px;font-weight:500;color:var(--orange)}
+.rb-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.rb-btn{padding:7px 16px;background:var(--orange);border:none;border-radius:7px;font-family:var(--font-h);font-size:12px;font-weight:700;color:#07090d;cursor:pointer}
+.rb-btn:hover{opacity:.85}
+.analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.big-chart{height:180px;display:flex;align-items:flex-end;gap:4px;padding:8px 0}
+.bc-bar{flex:1;border-radius:4px 4px 0 0;min-height:6px;cursor:pointer;opacity:.85}
+.bc-labels{display:flex;gap:4px;margin-top:6px}
+.bc-lbl{flex:1;font-family:var(--font-m);font-size:9px;color:var(--muted);text-align:center}
+.collection-log{max-height:280px;overflow-y:auto}
+.user-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.user-row:hover{background:var(--s2)}
+.user-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.ua-admin{background:var(--green);color:#07090d}
+.ua-collector{background:var(--orange);color:#07090d}
+.user-name{font-size:13px;font-weight:500}
+.user-email{font-size:11px;color:var(--muted);font-family:var(--font-m)}
+.user-role-pill{margin-left:auto}
+@media(max-width:768px){
+  .hamburger{display:flex}
+  .sidebar{position:fixed;left:0;top:var(--top-h);height:calc(100vh - var(--top-h));z-index:45;transform:translateX(-100%)}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar-overlay.open{display:block}
+  .content{padding:16px}
+  .stats-grid.g4{grid-template-columns:repeat(2,1fr)}
+  .stats-grid.g3{grid-template-columns:repeat(2,1fr)}
+  .analytics-grid{grid-template-columns:1fr}
+  .data-table .td-hide{display:none}
+  .form-row{grid-template-columns:1fr}
+  .map-panel{height:240px}
+}
+@media(max-width:480px){
+  .stats-grid.g4,.stats-grid.g2{grid-template-columns:1fr 1fr}
+  .top-clock,.top-live{display:none}
+}
+.page-section{animation:fadeUp .3s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<!-- ========== AUTH CONTAINER ========== -->
+<div id="auth-container">
+  <div class="auth-card">
+    <div class="form-side">
+      <div class="form-strip" id="form-strip">
+        <!-- LOGIN PANE -->
+        <div class="form-pane" id="login-pane">
+          <div class="brand"><div class="brand-icon"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="var(--green)" stroke-width="1.6"><rect x="1" y="4" width="12" height="9" rx="2"/><path d="M4 4V3C4 2 4.9 1 6 1h2c1.1 0 2 1 2 2v1"/><circle cx="7" cy="9" r="1.2" fill="var(--green)" stroke="none"/></svg></div>Waste<span>IQ</span></div>
+          <div class="form-heading">Welcome <em>back</em></div>
+          <div class="form-sub">Sign in to manage smart bins across Nairobi</div>
+          <div id="li-ok" class="ok-bar"></div>
+          <div class="role-row">
+            <div class="role-chip r-admin" id="chip-admin" onclick="pickRole('admin')">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="var(--green)" stroke-width="1.8"><circle cx="10" cy="7" r="4"/><path d="M3 18c0-4 3.1-6 7-6s7 2 7 6"/></svg>
+              <div class="rc-name">Admin</div><div class="rc-sub">Full access</div>
+            </div>
+            <div class="role-chip" id="chip-collector" onclick="pickRole('collector')">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="var(--orange)" stroke-width="1.8"><rect x="4" y="7" width="12" height="11" rx="2"/><path d="M7 7V5C7 4 7.9 3 9 3h2c1.1 0 2 1 2 2v2"/><line x1="8" y1="11" x2="8" y2="15"/><line x1="10" y1="11" x2="10" y2="15"/><line x1="12" y1="11" x2="12" y2="15"/></svg>
+              <div class="rc-name">Collector</div><div class="rc-sub">Tasks only</div>
+            </div>
+          </div>
+          <div class="field" id="li-em-f"><label>Email address</label><div class="field-wrap"><svg class="field-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="var(--green)" stroke-width="1.6"><rect x="2" y="4" width="16" height="13" rx="2"/><path d="M2 7l8 5 8-5"/></svg><input type="email" id="li-em" placeholder="admin@wasteiq.ke"></div><div class="field-error">Enter a valid email</div></div>
+          <div class="field" id="li-pw-f"><button class="forgot-link" onclick="forgotPw()">Forgot password?</button><label>Password</label><div class="field-wrap"><svg class="field-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="var(--green)" stroke-width="1.6"><rect x="4" y="8" width="12" height="10" rx="2"/><path d="M7 8V6a3 3 0 016 0v2"/><circle cx="10" cy="13" r="1.5" fill="var(--green)" stroke="none"/></svg><input type="password" id="li-pw" placeholder="••••••••"><button class="pw-eye" onclick="togglePw('li-pw',this)"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 10s3.6-7 9-7 9 7 9 7-3.6 7-9 7-9-7-9-7z"/><circle cx="10" cy="10" r="3"/></svg></button></div><div class="field-error">Enter your password</div></div>
+          <button class="submit-btn btn-green" id="li-btn" onclick="doLogin()">Sign in as Admin</button>
+          <div class="switch-row">No account yet? <button class="switch-btn" onclick="showSignup()">Create one →</button></div>
+        </div>
+        <!-- SIGNUP PANE -->
+        <div class="form-pane" id="signup-pane">
+          <div class="brand"><div class="brand-icon"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="var(--green)" stroke-width="1.6"><rect x="1" y="4" width="12" height="9" rx="2"/><path d="M4 4V3C4 2 4.9 1 6 1h2c1.1 0 2 1 2 2v1"/><circle cx="7" cy="9" r="1.2" fill="var(--green)" stroke="none"/></svg></div>Waste<span>IQ</span></div>
+          <div class="form-heading">Create <em>account</em></div><div class="form-sub">Join the team managing smart bins across the city</div><div id="su-ok" class="ok-bar"></div>
+          <div class="two-col"><div class="field" id="su-fn-f"><label>First name</label><div class="field-wrap"><svg class="field-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="var(--green)" stroke-width="1.6"><circle cx="10" cy="7" r="4"/><path d="M3 18c0-4 3.1-6 7-6s7 2 7 6"/></svg><input type="text" id="su-fn" placeholder="Alice"></div><div class="field-error">Required</div></div><div class="field" id="su-ln-f"><label>Last name</label><div class="field-wrap"><svg class="field-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="var(--green)" stroke-width="1.6"><circle cx="10" cy="7" r="4"/><path d="M3 18c0-4 3.1-6 7-6s7 2 7 6"/></svg><input type="text" id="su-ln" placeholder="Odhiambo"></div><div class="field-error">Required</div></div></div>
+          <div class="field" id="su-em-f"><label>Work email</label><div class="field-wrap"><svg class="field-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="var(--green)" stroke-width="1.6"><rect x="2" y="4" width="16" height="13" rx="2"/><path d="M2 7l8 5 8-5"/></svg><input type="email" id="su-em" placeholder="alice@wasteiq.ke"></div><div class="field-error">Enter a valid email</div></div>
+          <div class="two-col"><div class="field" id="su-pw-f"><label>Password</label><div class="field-wrap"><svg class="field-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="var(--green)" stroke-width="1.6"><rect x="4" y="8" width="12" height="10" rx="2"/><path d="M7 8V6a3 3 0 016 0v2"/><circle cx="10" cy="13" r="1.5" fill="var(--green)" stroke="none"/></svg><input type="password" id="su-pw" placeholder="Min 8 chars"><button class="pw-eye" onclick="togglePw('su-pw',this)"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 10s3.6-7 9-7 9 7 9 7-3.6 7-9 7-9-7-9-7z"/><circle cx="10" cy="10" r="3"/></svg></button></div><div class="field-error">Min 8 characters</div></div>
+          <div class="field" id="su-role-f"><label>Role</label><div class="field-wrap"><svg class="field-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="var(--green)" stroke-width="1.6"><circle cx="10" cy="7" r="4"/><path d="M3 18c0-4 3.1-6 7-6s7 2 7 6"/><line x1="14" y1="2" x2="18" y2="6"/><line x1="18" y1="2" x2="14" y2="6"/></svg><select id="su-role"><option value="admin">Admin</option><option value="collector">Collector</option></select></div></div></div>
+          <button class="submit-btn btn-orange" id="su-btn" onclick="doSignup()">Create account</button>
+          <div class="switch-row">Already have an account? <button class="switch-btn" onclick="showLogin()">Sign in →</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="info-side">
+      <div class="info-strip" id="info-strip">
+        <div class="info-pane"><div class="info-content"><div class="info-logo">Waste<span>IQ</span></div><span class="info-tag">Smart Bin Management</span><div class="info-heading">New to<br>WasteIQ?</div><div class="info-body">Join the team keeping Nairobi clean. Create your account and start managing smart bins today.</div><div class="feat-list"><div class="feat-item"><div class="feat-dot"></div>Real‑time bin fill monitoring</div><div class="feat-item"><div class="feat-dot"></div>Live GPS map across all zones</div><div class="feat-item"><div class="feat-dot"></div>Instant full‑bin alerts</div><div class="feat-item"><div class="feat-dot"></div>Role‑based access control</div></div><button class="info-btn" onclick="showSignup()">Create account</button></div></div>
+        <div class="info-pane"><div class="info-content"><div class="info-logo">Waste<span>IQ</span></div><span class="info-tag">Smart Bin Management</span><div class="info-heading">Already have<br>an account?</div><div class="info-body">Sign back in and get straight to work. Your bins are waiting for you.</div><div class="feat-list"><div class="feat-item"><div class="feat-dot"></div>Admin — full system control</div><div class="feat-item"><div class="feat-dot"></div>Collector — task‑focused view</div><div class="feat-item"><div class="feat-dot"></div>Real‑time map pin updates</div><div class="feat-item"><div class="feat-dot"></div>Collection log and analytics</div></div><button class="info-btn" onclick="showLogin()">Sign in</button></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== DASHBOARD APP ========== -->
+<div id="app">
+  <div class="topbar">
+    <button class="hamburger" id="hamburger" onclick="toggleSidebar()"><span></span><span></span><span></span></button>
+    <div class="top-logo">Waste<span>IQ</span></div>
+    <div class="top-role-badge trb-admin" id="top-badge">ADMIN</div>
+    <div class="top-spacer"></div>
+    <div class="top-live"><div class="live-dot"></div><span>LIVE</span></div>
+    <div class="top-clock" id="top-clock">--:--:--</div>
+    <div class="top-avatar av-admin" id="top-avatar">AO</div>
+    <button class="top-logout" onclick="doLogout()">Sign out</button>
+  </div>
+  <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
+  <div class="body-wrap">
+    <aside class="sidebar" id="sidebar">
+      <div class="nav-group" id="nav-main"></div>
+      <div class="sidebar-foot">
+        <div class="sf-row"><span>Zone</span><span class="sf-val">Nairobi CBD</span></div>
+        <div class="sf-row"><span>Bins</span><span class="sf-val" id="sf-bins">8</span></div>
+        <div class="sf-row"><span>Online</span><span class="sf-val" id="sf-online">8 / 8</span></div>
+        <div class="sf-row"><span>Synced</span><span class="sf-val" id="sf-sync">--:--</span></div>
+      </div>
+    </aside>
+    <main class="content" id="main-content"></main>
+  </div>
+</div>
+
+<!-- ADD BIN MODAL -->
+<div class="modal-overlay" id="add-bin-modal">
+  <div class="modal">
+    <div class="modal-head"><div class="modal-title">Register <em>new bin</em></div><button class="modal-close-btn" onclick="closeAddBin()">×</button></div>
+    <div class="modal-body" id="add-bin-body">
+      <div class="form-row">
+        <div class="form-field"><label>Bin name <span class="req">*</span></label><input type="text" id="ab-name" placeholder="e.g. Ngara Gate B"></div>
+        <div class="form-field"><label>Area / zone</label><input type="text" id="ab-area" placeholder="e.g. Ngara"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-field"><label>Latitude <span class="req">*</span></label><input type="text" id="ab-lat" placeholder="-1.286389"></div>
+        <div class="form-field"><label>Longitude <span class="req">*</span></label><input type="text" id="ab-lng" placeholder="36.817223"></div>
+      </div>
+      <div class="form-field">
+        <label>Identifier (e.g. ARDUINO_001) <span class="req">*</span></label>
+        <input type="text" id="ab-dev" placeholder="e.g. ARDUINO_001">
+        <div class="form-hint">Unique code for the microcontroller (ESP32, Arduino, etc.)</div>
+      </div>
+      <div class="form-field"><label>Bin capacity</label><select id="ab-cap"><option>120 litres — standard</option><option>240 litres — large</option><option>660 litres — bulk</option></select></div>
+      <div style="background:var(--green-dim);border:1px solid var(--green-b);border-radius:8px;padding:10px 13px;font-size:12px;line-height:1.6">Saving calls <span style="font-family:var(--font-m);color:var(--green)">POST /api/bins</span> with your Bearer token. The bin appears on the map immediately.</div>
+    </div>
+    <div class="modal-foot"><button class="mf-cancel" onclick="closeAddBin()">Cancel</button><button class="mf-submit" onclick="submitAddBin()">Register bin</button></div>
+  </div>
+</div>
+
+<script>
+/* ========== AUTH LOGIC ========== */
+let authRole = 'admin';
+let view = 'login';
+function pickRole(r) { authRole = r; document.getElementById('chip-admin').className = 'role-chip' + (r === 'admin' ? ' r-admin' : ''); document.getElementById('chip-collector').className = 'role-chip' + (r === 'collector' ? ' r-collector' : ''); const btn = document.getElementById('li-btn'); if (r === 'admin') { btn.className = 'submit-btn btn-green'; btn.textContent = 'Sign in as Admin'; } else { btn.className = 'submit-btn btn-orange'; btn.textContent = 'Sign in as Collector'; } }
+function showSignup() { view = 'signup'; document.getElementById('form-strip').classList.add('show-signup'); document.getElementById('info-strip').classList.add('show-signup'); }
+function showLogin() { view = 'login'; document.getElementById('form-strip').classList.remove('show-signup'); document.getElementById('info-strip').classList.remove('show-signup'); }
+function togglePw(id, btn) { const inp = document.getElementById(id); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; btn.innerHTML = show ? `<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 2l16 16M7.3 7.4A3 3 0 0013 13M3.7 3.7A9 9 0 001 10s3.6 7 9 7a9 9 0 005.3-1.7"/><path d="M10.5 4.1A9 9 0 0119 10s-1.2 2.6-3.2 4.2"/></svg>` : `<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 10s3.6-7 9-7 9 7 9 7-3.6 7-9 7-9-7-9-7z"/><circle cx="10" cy="10" r="3"/></svg>`; }
+function isEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()); }
+function setErr(id, bad) { document.getElementById(id).classList.toggle('err', bad); return bad; }
+function forgotPw() { const em = document.getElementById('li-em').value; if (!isEmail(em)) { setErr('li-em-f', true); return; } alert(`Password reset link sent to ${em.trim()}`); }
+function doLogin() { const email = document.getElementById('li-em').value; const pw = document.getElementById('li-pw').value; let e = false; e = setErr('li-em-f', !isEmail(email)) || e; e = setErr('li-pw-f', pw.length < 1) || e; if (e) return; const btn = document.getElementById('li-btn'); btn.textContent = 'Signing in…'; btn.classList.add('btn-loading'); setTimeout(() => { btn.classList.remove('btn-loading'); document.getElementById('auth-container').style.display = 'none'; document.getElementById('app').classList.add('visible'); currentRole = authRole; applyRole(); renderNav(); navigate('dashboard'); initLeafletMap(); startLiveSimulation(); }, 1000); }
+function doSignup() { const fn = document.getElementById('su-fn').value.trim(); const ln = document.getElementById('su-ln').value.trim(); const em = document.getElementById('su-em').value; const pw = document.getElementById('su-pw').value; let e = false; e = setErr('su-fn-f', !fn) || e; e = setErr('su-ln-f', !ln) || e; e = setErr('su-em-f', !isEmail(em)) || e; e = setErr('su-pw-f', pw.length < 8) || e; if (e) return; const btn = document.getElementById('su-btn'); btn.textContent = 'Creating account…'; btn.classList.add('btn-loading'); setTimeout(() => { btn.classList.remove('btn-loading'); btn.textContent = 'Create account'; const bar = document.getElementById('su-ok'); bar.textContent = `Account created for ${fn}! Redirecting to login…`; bar.style.display = 'block'; setTimeout(() => showLogin(), 2000); }, 1500); }
+
+/* ========== DASHBOARD JAVASCRIPT ========== */
+let BINS = [
+  {id:'b001',name:'Westlands Gate A',area:'Westlands',fill:92,bat:84,lat:-1.265, lng:36.800, dev:'ARDUINO_001', online:true},
+  {id:'b002',name:'CBD Corner Moi Ave',area:'CBD',fill:67,bat:91,lat:-1.283, lng:36.822, dev:'ARDUINO_002', online:true},
+  {id:'b003',name:'Kenyatta Ave Jct',area:'CBD',fill:21,bat:77,lat:-1.288, lng:36.828, dev:'ARDUINO_003', online:true},
+  {id:'b004',name:'River Road Stop',area:'River Rd',fill:88,bat:62,lat:-1.276, lng:36.833, dev:'ARDUINO_004', online:true},
+  {id:'b005',name:'Haile Selassie Ave',area:'CBD',fill:44,bat:95,lat:-1.294, lng:36.818, dev:'ARDUINO_005', online:true},
+  {id:'b006',name:'Ngara Market',area:'Ngara',fill:78,bat:70,lat:-1.269, lng:36.840, dev:'ARDUINO_006', online:true},
+  {id:'b007',name:'University Way',area:'CBD',fill:15,bat:88,lat:-1.280, lng:36.813, dev:'ARDUINO_007', online:true},
+  {id:'b008',name:'Tom Mboya St',area:'CBD',fill:95,bat:55,lat:-1.272, lng:36.825, dev:'ARDUINO_008', online:true},
+];
+let ALERTS = [
+  {id:'a1',bin_id:'b001',type:'full',msg:'Westlands Gate A is 92% full',time:'2 min ago'},
+  {id:'a2',bin_id:'b004',type:'full',msg:'River Road Stop is 88% full',time:'8 min ago'},
+  {id:'a3',bin_id:'b008',type:'full',msg:'Tom Mboya St hit 95%',time:'13 min ago'},
+];
+const USERS = [
+  {name:'Alice Odhiambo',email:'admin@wasteiq.ke',role:'admin',initials:'AO'},
+  {name:'James Mwangi',email:'james@wasteiq.ke',role:'collector',initials:'JM'},
+  {name:'Grace Wanjiku',email:'grace@wasteiq.ke',role:'collector',initials:'GW'},
+  {name:'Patrick Otieno',email:'patrick@wasteiq.ke',role:'admin',initials:'PO'},
+];
+const COLLECTION_LOG = [
+  {bin:'Westlands Gate A',by:'James Mwangi',time:'Today 08:14',fill_before:94},
+  {bin:'Tom Mboya St',by:'Grace Wanjiku',time:'Today 09:32',fill_before:91},
+  {bin:'CBD Corner',by:'James Mwangi',time:'Yesterday 14:05',fill_before:87},
+  {bin:'River Road',by:'Grace Wanjiku',time:'Yesterday 15:20',fill_before:93},
+  {bin:'Ngara Market',by:'James Mwangi',time:'2 days ago',fill_before:82},
+];
+let collectedBins = new Set();
+let currentRole = 'admin';
+let currentPage = 'dashboard';
+let mapFilter = 'all';
+let selectedBin = null;
+let leafletMap = null;
+let leafletMarkers = {};
+
+function statusOf(f){return f>=80?{l:'Full',c:'#ff4560',cls:'pill-r'}:f>=30?{l:'Half',c:'#ff8c42',cls:'pill-o'}:{l:'Empty',c:'#2aff9e',cls:'pill-g'}}
+function binsFull(){return BINS.filter(b=>b.fill>=80)}
+function binsHalf(){return BINS.filter(b=>b.fill>=30&&b.fill<80)}
+function binsOk(){return BINS.filter(b=>b.fill<30)}
+function avgFill(){return Math.round(BINS.reduce((s,b)=>s+b.fill,0)/BINS.length)}
+function updateClock(){const t=new Date().toLocaleTimeString('en-KE',{hour12:false});document.getElementById('top-clock').textContent=t;document.getElementById('sf-sync').textContent=t;}
+setInterval(updateClock,1000); updateClock();
+
+function applyRole(){
+  const isAdmin = currentRole==='admin';
+  const badge=document.getElementById('top-badge');
+  badge.className='top-role-badge '+(isAdmin?'trb-admin':'trb-collector');
+  badge.textContent=isAdmin?'ADMIN':'COLLECTOR';
+  const av=document.getElementById('top-avatar');
+  av.className='top-avatar '+(isAdmin?'av-admin':'av-collector');
+  av.textContent=isAdmin?'AO':'JM';
+}
+function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('sidebar-overlay').classList.toggle('open');document.getElementById('hamburger').classList.toggle('open');}
+function closeSidebar(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sidebar-overlay').classList.remove('open');document.getElementById('hamburger').classList.remove('open');}
+
+const ADMIN_NAV=[{id:'dashboard',label:'Dashboard',icon:'grid'},{id:'map',label:'Live map',icon:'map'},{id:'bins',label:'All bins',icon:'bin'},{id:'alerts',label:'Alerts',icon:'bell',badge:true},{id:'analytics',label:'Analytics',icon:'chart'},{id:'users',label:'Users',icon:'users'},{id:'log',label:'Collection log',icon:'log'}];
+const COLLECTOR_NAV=[{id:'dashboard',label:'My dashboard',icon:'grid'},{id:'map',label:'Map view',icon:'map'},{id:'tasks',label:'My tasks',icon:'bin'},{id:'log',label:'Collection log',icon:'log'}];
+function navIcon(t){const icons={grid:`<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>`,map:`<circle cx="10" cy="8" r="3"/><path d="M10 2C6.7 2 4 4.7 4 8c0 4.5 6 10 6 10s6-5.5 6-10c0-3.3-2.7-6-6-6z"/>`,bin:`<rect x="4" y="7" width="12" height="11" rx="1.5"/><path d="M7 7V5.5C7 4.7 7.7 4 9 4h2c1.3 0 2 .7 2 1.5V7"/><line x1="3" y1="7" x2="17" y2="7"/><line x1="8" y1="10" x2="8" y2="15"/><line x1="10" y1="10" x2="10" y2="15"/><line x1="12" y1="10" x2="12" y2="15"/>`,bell:`<path d="M10 2a6 6 0 016 6v3l2 3H2l2-3V8a6 6 0 016-6z"/><path d="M8.5 16.5a1.5 1.5 0 003 0"/>`,chart:`<polyline points="3,15 7,9 11,12 15,6 17,8"/><line x1="3" y1="17" x2="17" y2="17"/>`,users:`<circle cx="7" cy="7" r="3"/><path d="M1 17c0-3.3 2.7-5 6-5"/><circle cx="14" cy="7" r="3"/><path d="M11 17c0-3.3 2.2-5.3 5-5.5"/>`,log:`<rect x="4" y="3" width="12" height="14" rx="2"/><line x1="7" y1="7" x2="13" y2="7"/><line x1="7" y1="10" x2="13" y2="10"/><line x1="7" y1="13" x2="10" y2="13"/>`};return `<svg class="nav-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${icons[t]||''}</svg>`;}
+function renderNav(){const items = currentRole==='admin'?ADMIN_NAV:COLLECTOR_NAV; const isAdmin = currentRole==='admin'; const alertCount = ALERTS.length; let html = `<div class="nav-section-label">${isAdmin?'Navigation':'My work'}</div>`; items.forEach(item=>{const active = currentPage===item.id; const cls = active?(isAdmin?'nav-item active':'nav-item active-col'):'nav-item'; const badge = item.badge&&alertCount>0?`<span class="nav-badge">${alertCount}</span>`:''; html+=`<div class="${cls}" onclick="navigate('${item.id}')">${navIcon(item.icon)}${item.label}${badge}</div>`;}); document.getElementById('nav-main').innerHTML=html; document.getElementById('sf-bins').textContent=BINS.length; document.getElementById('sf-online').textContent=BINS.filter(b=>b.online).length+' / '+BINS.length;}
+function navigate(page){currentPage = page; closeSidebar(); renderNav(); const mc = document.getElementById('main-content'); mc.innerHTML=''; if(page==='dashboard') renderDashboard(); else if(page==='map') renderMapPage(); else if(page==='bins') renderBinsPage(); else if(page==='alerts') renderAlertsPage(); else if(page==='analytics') renderAnalyticsPage(); else if(page==='users') renderUsersPage(); else if(page==='log') renderLogPage(); else if(page==='tasks') renderTasksPage();}
+function renderDashboard(){const mc=document.getElementById('main-content'); if(currentRole==='admin') renderAdminDashboard(mc); else renderCollectorDashboard(mc);}
+function renderAdminDashboard(mc){
+  const full=binsFull().length,half=binsHalf().length,ok=binsOk().length,avg=avgFill();
+  const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']; const hist=[45,58,63,50,72,68,avg];
+  mc.innerHTML=`<div class="page-section"><div class="page-header"><div><div class="page-title">Overview <em>dashboard</em></div><div class="page-sub">Live snapshot — ${BINS.length} bins across Nairobi</div></div><button class="primary-btn pb-green" onclick="openAddBin()"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="7" y1="2" x2="7" y2="12"/><line x1="2" y1="7" x2="12" y2="7"/></svg>Add bin</button></div></div><div class="page-section stats-grid g4" id="stats-grid"><div class="stat-card"><div class="stat-label">Full bins</div><div class="stat-val r" id="s-full">${full}</div><div class="stat-footer">Require collection</div></div><div class="stat-card"><div class="stat-label">Half full</div><div class="stat-val o" id="s-half">${half}</div><div class="stat-footer">Monitor closely</div></div><div class="stat-card"><div class="stat-label">Empty / ok</div><div class="stat-val g" id="s-ok">${ok}</div><div class="stat-footer">No action needed</div></div><div class="stat-card"><div class="stat-label">Avg fill</div><div class="stat-val b" id="s-avg">${avg}%</div><div class="stat-footer">Across all bins</div></div></div><div class="page-section map-panel"><div id="leaflet-map" style="height:100%;width:100%;"></div><div class="map-controls"><button class="map-ctrl-btn on" onclick="setMapFilter('all',this)">All bins</button><button class="map-ctrl-btn" onclick="setMapFilter('full',this)">Full only</button><button class="map-ctrl-btn" onclick="setMapFilter('empty',this)">Empty only</button></div><div class="map-legend"><div class="ml-row"><div class="ml-dot" style="background:#ff4560"></div><span>Full 80%+</span></div><div class="ml-row"><div class="ml-dot" style="background:#ff8c42"></div><span>Half 30–79%</span></div><div class="ml-row"><div class="ml-dot" style="background:#2aff9e"></div><span>Empty &lt;30%</span></div></div></div><div class="page-section" style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div class="card"><div class="card-head"><div class="card-title">Active alerts</div><div class="card-sub" id="al-count-sub">${ALERTS.length} open</div></div><div class="card-body" id="alerts-mini">${renderAlertsMini()}</div></div><div class="card"><div class="card-head"><div class="card-title">7-day fill trend</div><div class="card-sub">avg fill %</div></div><div class="card-body"><div class="mini-chart">${hist.map((v,i)=>{const h=Math.round((v/100)*48);const c=v>=80?'#ff4560':v>=30?'#ff8c42':'#2aff9e';return`<div class="mc-bar" style="height:${h}px;background:${c}" title="${days[i]}: ${v}%"></div>`}).join('')}</div><div class="mc-labels">${days.map(d=>`<div class="mc-lbl">${d}</div>`).join('')}</div><div style="margin-top:14px;display:flex;gap:16px"><div><div style="font-family:var(--font-m);font-size:9px;margin-bottom:3px">COLLECTIONS</div><div style="font-family:var(--font-h);font-size:20px;font-weight:800;color:var(--green)">12</div><div style="font-size:10px">this week</div></div><div><div style="font-family:var(--font-m);font-size:9px;margin-bottom:3px">AVG TIME</div><div style="font-family:var(--font-h);font-size:20px;font-weight:800;color:var(--blue)">18m</div><div style="font-size:10px">per collection</div></div></div></div></div></div><div class="page-section card"><div class="card-head"><div class="card-title">Bin registry</div><div class="card-sub">click row to inspect</div></div><div style="overflow-x:auto">${renderBinsTable(4)}</div><div style="padding:10px 16px;border-top:1px solid var(--border)"><button onclick="navigate('bins')" style="font-family:var(--font-m);font-size:11px;color:var(--muted);background:transparent;border:none;cursor:pointer;">View all ${BINS.length} bins →</button></div></div>`;
+  // Force map recreation after DOM update
+  setTimeout(() => initLeafletMap(), 50);
+}
+function renderCollectorDashboard(mc){
+  const fullBins=binsFull().filter(b=>!collectedBins.has(b.id)); const done=collectedBins.size;
+  mc.innerHTML=`<div class="page-section"><div class="page-header"><div><div class="page-title col">My <em>shift</em></div><div class="page-sub">${new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long'})}</div></div></div></div><div class="page-section stats-grid g3"><div class="stat-card"><div class="stat-label">Pending</div><div class="stat-val r">${fullBins.length}</div><div class="stat-footer">Full bins to empty</div></div><div class="stat-card"><div class="stat-label">Collected</div><div class="stat-val g">${done}</div><div class="stat-footer">Done this shift</div></div><div class="stat-card"><div class="stat-label">Assigned</div><div class="stat-val o">${binsFull().length}</div><div class="stat-footer">Total for today</div></div></div><div class="page-section map-panel"><div id="leaflet-map" style="height:100%;width:100%;"></div><div class="map-controls"><button class="map-ctrl-btn on-col" onclick="setMapFilter('full',this)">Full bins</button><button class="map-ctrl-btn" onclick="setMapFilter('all',this)">All bins</button><button class="map-ctrl-btn" onclick="setMapFilter('route',this)">Route</button></div><div class="map-legend"><div class="ml-row"><div class="ml-dot" style="background:#ff4560"></div><span>Full — collect now</span></div><div class="ml-row"><div class="ml-dot" style="background:#ff8c42"></div><span>Half — watch</span></div><div class="ml-row"><div class="ml-dot" style="background:#2aff9e"></div><span>Collected / empty</span></div></div></div><div class="page-section">${fullBins.length>0?`<div class="route-bar"><div class="rb-text"><div class="rb-title">${fullBins.length} bin${fullBins.length>1?'s':''} need collection</div><div class="rb-sub">Est. ${fullBins.length*15} min · ${(fullBins.length*1.4).toFixed(1)} km route</div></div><button class="rb-btn" onclick="alert('In production this opens Google Maps with all full bin locations as waypoints.')">Start route</button></div>`:'<div style="text-align:center;padding:16px;font-family:var(--font-m);font-size:12px;color:var(--green)">All assigned bins cleared!</div>'}<div id="task-list">${renderTaskCards()}</div></div>`;
+  setTimeout(() => initLeafletMap(), 50);
+}
+function renderAlertsMini(){if(!ALERTS.length) return `<div class="empty-state">No active alerts</div>`; return ALERTS.slice(0,3).map(a=>`<div class="alert-item ${a.type}" id="ali-${a.id}"><div class="al-dot" style="background:${a.type==='full'?'var(--red)':'var(--orange)'}"></div><div style="flex:1"><div class="al-msg">${a.msg}</div><div class="al-time">${a.time}</div></div><button class="al-btn" onclick="resolveAlert('${a.id}')">Resolve</button></div>`).join('');}
+function renderMapPage(){
+  const mc=document.getElementById('main-content'); const isAdmin=currentRole==='admin';
+  mc.innerHTML=`<div class="page-section"><div class="page-header"><div><div class="page-title ${isAdmin?'':'col'}">Live <em>map</em></div><div class="page-sub">All ${BINS.length} bins plotted by GPS — real-time fill levels</div></div></div></div><div class="page-section map-panel" style="height:440px"><div id="leaflet-map" style="height:100%;width:100%;"></div><div class="map-controls"><button class="map-ctrl-btn on" onclick="setMapFilter('all',this)">All bins</button><button class="map-ctrl-btn" onclick="setMapFilter('full',this)">Full only</button>${isAdmin?'':'<button class="map-ctrl-btn" onclick="setMapFilter(\'route\',this)">Collection route</button>'}</div><div class="map-legend"><div class="ml-row"><div class="ml-dot" style="background:#ff4560"></div><span>Full 80%+</span></div><div class="ml-row"><div class="ml-dot" style="background:#ff8c42"></div><span>Half 30–79%</span></div><div class="ml-row"><div class="ml-dot" style="background:#2aff9e"></div><span>Empty &lt;30%</span></div></div></div><div class="page-section card"><div class="card-head"><div class="card-title">Bin list</div></div><div style="overflow-x:auto">${renderBinsTable(BINS.length)}</div></div>`;
+  setTimeout(() => initLeafletMap(), 50);
+}
+function renderBinsPage(){const mc=document.getElementById('main-content'); mc.innerHTML=`<div class="page-section"><div class="page-header"><div><div class="page-title">All <em>bins</em></div><div class="page-sub">${BINS.length} registered · ${binsFull().length} full · ${binsHalf().length} half · ${binsOk().length} empty</div></div><button class="primary-btn pb-green" onclick="openAddBin()"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="7" y1="2" x2="7" y2="12"/><line x1="2" y1="7" x2="12" y2="7"/></svg>Add new bin</button></div></div><div class="page-section card"><div style="overflow-x:auto">${renderBinsTable(BINS.length,true)}</div></div>`;}
+function renderBinsTable(limit=BINS.length, showActions=false){const rows=BINS.slice(0,limit).map(b=>{const st=statusOf(b.fill); return `<tr><td><div class="td-name">${b.name}</div><div class="td-area">${b.area}</div></td><td class="td-mono td-hide">${b.dev}</td><td class="td-hide"><div class="fill-wrap"><div class="fill-track"><div class="fill-inner" style="width:${b.fill}%;background:${st.c}"></div></div><span class="fill-pct" style="color:${st.c}">${b.fill}%</span></div></td><td><span class="pill ${st.cls}"><span class="pill-dot"></span>${st.l}</span></td><td class="td-mono td-hide">${b.bat}%${showActions?`</td><div class="row-act"><button class="row-btn" onclick="alert('Edit bin: ${b.id} (API endpoint not yet implemented)')">Edit</button><button class="row-btn danger" onclick="alert('Delete bin: ${b.id} (API endpoint not yet implemented)')">Delete</button></div></td>`:''}</tr>`}).join(''); return `<table class="data-table"><thead><tr><th>Bin / Area</th><th class="td-hide">Identifier</th><th class="td-hide">Fill level</th><th>Status</th><th class="td-hide">Battery</th>${showActions?'<th>Actions</th>':''}</tr></thead><tbody>${rows}</tbody><table>`;}
+function renderAlertsPage(){const mc=document.getElementById('main-content'); mc.innerHTML=`<div class="page-section"><div class="page-header"><div><div class="page-title">Active <em>alerts</em></div><div class="page-sub">${ALERTS.length} unresolved — bins exceeding 80% fill threshold</div></div></div></div><div class="page-section card"><div class="card-body" id="full-alerts-list">${renderFullAlerts()}</div></div>`;}
+function renderFullAlerts(){if(!ALERTS.length) return `<div class="empty-state">No active alerts — all bins within acceptable fill levels</div>`; return ALERTS.map(a=>`<div class="alert-item ${a.type}" id="ali-${a.id}"><div class="al-dot" style="background:${a.type==='full'?'var(--red)':'var(--orange)'}"></div><div style="flex:1"><div class="al-msg" style="font-size:13px">${a.msg}</div><div class="al-time">${a.time} · Bin ID: ${a.bin_id}</div></div><button class="al-btn" onclick="resolveAlertFull('${a.id}')">Mark resolved</button></div>`).join('');}
+function resolveAlert(id){const el=document.getElementById('ali-'+id); if(el){el.style.opacity='0';el.style.transform='translateX(8px)';setTimeout(()=>{ALERTS=ALERTS.filter(a=>a.id!==id);renderNav();refreshAlertsMini();},220);}}
+function resolveAlertFull(id){const el=document.getElementById('ali-'+id); if(el){el.style.opacity='0';el.style.transform='translateX(8px)';setTimeout(()=>{ALERTS=ALERTS.filter(a=>a.id!==id);renderNav();document.getElementById('full-alerts-list').innerHTML=renderFullAlerts();},220);}}
+function refreshAlertsMini(){const el=document.getElementById('alerts-mini'); const sub=document.getElementById('al-count-sub'); if(el) el.innerHTML=renderAlertsMini(); if(sub) sub.textContent=ALERTS.length+' open';}
+function renderAnalyticsPage(){const mc=document.getElementById('main-content'); const weeks=['Wk1','Wk2','Wk3','Wk4','Wk5','Wk6','Wk7','Wk8']; const wData=[32,45,55,42,68,62,58,avgFill()]; mc.innerHTML=`<div class="page-section"><div class="page-header"><div><div class="page-title">System <em>analytics</em></div><div class="page-sub">Fill trends, collection performance, and bin health</div></div></div></div><div class="page-section stats-grid g4"><div class="stat-card"><div class="stat-label">Collections today</div><div class="stat-val g">3</div><div class="stat-footer">2 collectors active</div></div><div class="stat-card"><div class="stat-label">Collections this week</div><div class="stat-val b">12</div><div class="stat-footer">+20% vs last week</div></div><div class="stat-card"><div class="stat-label">Avg response time</div><div class="stat-val o">18m</div><div class="stat-footer">Alert to collection</div></div><div class="stat-card"><div class="stat-label">Bin uptime</div><div class="stat-val g">99%</div><div class="stat-footer">All ESP32s online</div></div></div><div class="page-section analytics-grid"><div class="card"><div class="card-head"><div class="card-title">8-week fill trend</div><div class="card-sub">avg fill % per week</div></div><div class="card-body"><div class="big-chart">${wData.map((v,i)=>{const h=Math.round((v/100)*160);const c=v>=80?'#ff4560':v>=50?'#ff8c42':'#2aff9e';return`<div class="bc-bar" style="height:${h}px;background:${c}" title="${weeks[i]}: ${v}%"></div>`}).join('')}</div><div class="bc-labels">${weeks.map(w=>`<div class="bc-lbl">${w}</div>`).join('')}</div></div></div><div class="card"><div class="card-head"><div class="card-title">Bin health</div><div class="card-sub">current status breakdown</div></div><div class="card-body">${BINS.map(b=>{const st=statusOf(b.fill);return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><div style="font-size:12px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${b.name}</div><div class="fill-track" style="width:80px;min-width:80px"><div class="fill-inner" style="width:${b.fill}%;background:${st.c}"></div></div><div style="font-family:var(--font-m);font-size:11px;color:${st.c};min-width:32px;text-align:right">${b.fill}%</div></div>`}).join('')}</div></div></div>`;}
+function renderUsersPage(){const mc=document.getElementById('main-content'); mc.innerHTML=`<div class="page-section"><div class="page-header"><div><div class="page-title">Manage <em>users</em></div><div class="page-sub">${USERS.length} registered accounts · 2 admins · 2 collectors</div></div><button class="primary-btn pb-green" onclick="alert('Add user form — in production this calls POST /api/auth/register with role assignment')"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="7" y1="2" x2="7" y2="12"/><line x1="2" y1="7" x2="12" y2="7"/></svg>Add user</button></div></div><div class="page-section card">${USERS.map(u=>`<div class="user-row"><div class="user-avatar ${u.role==='admin'?'ua-admin':'ua-collector'}">${u.initials}</div><div style="flex:1"><div class="user-name">${u.name}</div><div class="user-email">${u.email}</div></div><span class="pill ${u.role==='admin'?'pill-g':'pill-o'} user-role-pill"><span class="pill-dot"></span>${u.role==='admin'?'Admin':'Collector'}</span><div class="row-act"><button class="row-btn" onclick="alert('Edit user — PATCH /api/users/${u.email}')">Edit</button><button class="row-btn danger" onclick="alert('Remove user — DELETE /api/users/${u.email}')">Remove</button></div></div>`).join('')}</div>`;}
+function renderLogPage(){const mc=document.getElementById('main-content'); const isAdmin=currentRole==='admin'; mc.innerHTML=`<div class="page-section"><div class="page-header"><div><div class="page-title ${isAdmin?'':'col'}">Collection <em>log</em></div><div class="page-sub">${isAdmin?'Full history across all collectors':'Your recent collections'}</div></div></div></div><div class="page-section card"><div class="card-head"><div class="card-title">Recent collections</div><div class="card-sub">${COLLECTION_LOG.length} entries</div></div><div class="collection-log"><table class="data-table"><thead><tr><th>Bin</th><th>Collector</th><th>Time</th><th>Fill before</th></tr></thead><tbody>${COLLECTION_LOG.map(l=>`<tr><td class="td-name">${l.bin}</td><td class="td-mono">${l.by}</td><td class="td-mono" style="font-size:11px">${l.time}</td><td><span class="pill ${l.fill_before>=80?'pill-r':'pill-o'}"><span class="pill-dot"></span>${l.fill_before}%</span></td></tr>`).join('')}</tbody></table></div></div>`;}
+function renderTasksPage(){const mc=document.getElementById('main-content'); const fullBins=BINS.filter(b=>b.fill>=80); const halfBins=BINS.filter(b=>b.fill>=50&&b.fill<80); mc.innerHTML=`<div class="page-section"><div class="page-header"><div><div class="page-title col">My <em>tasks</em></div><div class="page-sub">${fullBins.filter(b=>!collectedBins.has(b.id)).length} bins to empty · ${collectedBins.size} done this shift</div></div></div></div><div class="page-section">${fullBins.filter(b=>!collectedBins.has(b.id)).length>0?`<div class="route-bar"><div class="rb-text"><div class="rb-title">${fullBins.filter(b=>!collectedBins.has(b.id)).length} bin${fullBins.filter(b=>!collectedBins.has(b.id)).length>1?'s':''} awaiting collection</div><div class="rb-sub">Est. ${fullBins.filter(b=>!collectedBins.has(b.id)).length*15} min · ${(fullBins.filter(b=>!collectedBins.has(b.id)).length*1.4).toFixed(1)} km</div></div><button class="rb-btn" onclick="alert('In production: opens Google Maps with all full bin GPS coordinates as waypoints for turn-by-turn navigation.')">Start route</button></div>`:''}<div style="font-family:var(--font-m);font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:10px">Priority — full bins</div><div id="task-list-full">${renderTaskCards(true)}</div>${halfBins.length?`<div style="font-family:var(--font-m);font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin:14px 0 10px">Watch — approaching full</div>${halfBins.map(b=>{const st=statusOf(b.fill);return `<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--s2);border:1px solid var(--border);border-radius:10px;margin-bottom:6px"><div style="flex:1"><div style="font-size:13px;font-weight:500">${b.name}</div><div style="font-size:11px;color:var(--muted);font-family:var(--font-m)">${b.area}</div></div><div class="fill-wrap" style="width:120px"><div class="fill-track"><div class="fill-inner" style="width:${b.fill}%;background:${st.c}"></div></div><span class="fill-pct" style="color:${st.c}">${b.fill}%</span></div></div>`}).join('')}`:''}</div>`;}
+function renderTaskCards(fullPageOnly=false){const bins=BINS.filter(b=>b.fill>=80); if(!bins.length) return `<div class="empty-state">All full bins have been collected</div>`; return bins.map((b,i)=>{const st=statusOf(b.fill); const done=collectedBins.has(b.id); return `<div class="task-card ${done?'done':''}" id="tc-${b.id}" style="animation-delay:${i*.06}s"><div class="tc-header"><div class="tc-icon" style="background:${st.c}15"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="${st.c}" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="7" width="12" height="11" rx="1.5"/><path d="M7 7V5.5C7 4.7 7.7 4 9 4h2c1.3 0 2 .7 2 1.5V7"/><line x1="3" y1="7" x2="17" y2="7"/><line x1="8" y1="10" x2="8" y2="15"/><line x1="10" y1="10" x2="10" y2="15"/><line x1="12" y1="10" x2="12" y2="15"/></svg></div><div><div class="tc-name">${b.name}</div><div class="tc-loc">${b.area} · ${b.dev}</div></div>${done?`<span class="done-badge" style="margin-left:auto"><svg width="10" height="10" viewBox="0 0 10 10"><polyline points="1.5,5 4,7.5 8.5,2.5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Done</span>`:''}</div><div class="tc-fill"><div class="tc-bar-track"><div class="tc-bar-inner" style="width:${b.fill}%;background:${st.c}"></div></div><div class="tc-pct" style="color:${st.c}">${b.fill}%</div></div>${!done?`<div class="tc-actions"><button class="tc-btn tc-primary" onclick="markCollected('${b.id}')">Mark collected</button><button class="tc-btn tc-secondary" onclick="alert('Navigate to: ${b.name}\\nLat: ${b.lat}, Lng: ${b.lng}\\n\\nIn production: opens Google Maps directions.')">Navigate</button></div>`:''}</div>`;}).join('');}
+function markCollected(id){collectedBins.add(id); const b=BINS.find(x=>x.id===id); if(b){b.fill=Math.round(Math.random()*8)} ALERTS=ALERTS.filter(a=>a.bin_id!==id); renderNav(); if(currentPage==='dashboard') renderDashboard(); else if(currentPage==='tasks') renderTasksPage(); renderLeafletMarkers();}
+function openAddBin(){document.getElementById('add-bin-modal').classList.add('open')}
+function closeAddBin(){document.getElementById('add-bin-modal').classList.remove('open')}
+function submitAddBin(){
+  const name=document.getElementById('ab-name').value.trim();
+  const area=document.getElementById('ab-area').value.trim();
+  const lat=parseFloat(document.getElementById('ab-lat').value);
+  const lng=parseFloat(document.getElementById('ab-lng').value);
+  const dev=document.getElementById('ab-dev').value.trim();
+  if(!name || isNaN(lat) || isNaN(lng) || !dev){alert('Please fill in all required fields (*)');return;}
+  const newId='bin_'+(BINS.length+1).toString().padStart(3,'0');
+  BINS.push({id:newId, name, area:area||'Unknown', fill:0, bat:100, lat, lng, dev, online:true});
+  const body=document.getElementById('add-bin-body');
+  body.innerHTML=`<div class="success-modal"><div class="sm-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><polyline points="4,12 9,17 20,7" stroke="#2aff9e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="sm-title">Bin registered!</div><div class="sm-sub"><strong style="color:var(--text)">${name}</strong> has been saved to the database.<br>A green pin now appears on the map.</div><div class="sm-code">HTTP 201 Created<br>{<br>&nbsp;&nbsp;"id": <em>"${newId}"</em>,<br>&nbsp;&nbsp;"name": <em>"${name}"</em>,<br>&nbsp;&nbsp;"identifier": <em>"${dev}"</em>,<br>&nbsp;&nbsp;"status": <em>"empty"</em><br>}<br><br>You can now see this bin on the map.</div></div>`;
+  document.querySelector('.modal-foot').innerHTML=`<div></div><button class="mf-submit" onclick="closeAddBin();navigate('bins')">View all bins</button>`;
+  renderNav(); renderLeafletMarkers();
+}
+
+/* ========== FIXED LEaFLET MAP INIT – DETECTS CONTAINER REPLACEMENT ========== */
+function initLeafletMap() {
+  const container = document.getElementById('leaflet-map');
+  if (!container) {
+    setTimeout(initLeafletMap, 100);
+    return;
+  }
+  // If map already exists and is attached to the current container, just refresh markers and size
+  if (leafletMap) {
+    // Check if the map's container is still the same DOM element
+    if (leafletMap.getContainer() === container) {
+      setTimeout(() => leafletMap.invalidateSize(), 100);
+      renderLeafletMarkers();
+      return;
+    } else {
+      // Old map is attached to a removed container – remove it completely
+      leafletMap.remove();
+      leafletMap = null;
+      leafletMarkers = {};
+    }
+  }
+  // Create new map
+  leafletMap = L.map(container).setView([-1.286389, 36.817223], 14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(leafletMap);
+  
+  setTimeout(() => leafletMap.invalidateSize(), 150);
+  
+  leafletMap.on('click', async function(e) {
+    const lat = e.latlng.lat, lng = e.latlng.lng;
+    const tempMarker = L.marker([lat, lng]).addTo(leafletMap);
+    tempMarker.bindPopup('Fetching place name...').openPopup();
+    try {
+      const resp = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`);
+      const data = await resp.json();
+      let place = data.display_name ? data.display_name.split(',')[0] : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      if (place.length > 50) place = place.substring(0, 47) + '...';
+      tempMarker.remove();
+      document.getElementById('ab-name').value = '';
+      document.getElementById('ab-area').value = place;
+      document.getElementById('ab-lat').value = lat.toFixed(6);
+      document.getElementById('ab-lng').value = lng.toFixed(6);
+      document.getElementById('ab-dev').value = '';
+      openAddBin();
+    } catch (err) {
+      tempMarker.remove();
+      alert('Could not fetch place name. You can still enter coordinates manually.');
+      document.getElementById('ab-lat').value = lat.toFixed(6);
+      document.getElementById('ab-lng').value = lng.toFixed(6);
+      openAddBin();
+    }
+  });
+  
+  renderLeafletMarkers();
+}
+
+function renderLeafletMarkers() {
+  if (!leafletMap) return;
+  let visibleBins = BINS;
+  if (mapFilter === 'full') visibleBins = BINS.filter(b => b.fill >= 80);
+  else if (mapFilter === 'empty') visibleBins = BINS.filter(b => b.fill < 30);
+  
+  Object.keys(leafletMarkers).forEach(id => {
+    if (!visibleBins.some(b => b.id === id)) {
+      leafletMap.removeLayer(leafletMarkers[id]);
+      delete leafletMarkers[id];
+    }
+  });
+  
+  visibleBins.forEach(b => {
+    const status = statusOf(b.fill);
+    const color = status.c;
+    const popup = `<strong>${b.name}</strong><br>Fill: ${b.fill}%<br>Battery: ${b.bat}%<br>${b.area}<br><small>${b.dev}</small>`;
+    if (leafletMarkers[b.id]) {
+      leafletMap.removeLayer(leafletMarkers[b.id]);
+      delete leafletMarkers[b.id];
+    }
+    const marker = L.circleMarker([b.lat, b.lng], { radius: 10, fillColor: color, color: '#fff', weight: 2, opacity: 1, fillOpacity: 0.9 }).addTo(leafletMap);
+    marker.bindPopup(popup);
+    leafletMarkers[b.id] = marker;
+  });
+}
+
+function setMapFilter(filter, btn) {
+  mapFilter = filter;
+  document.querySelectorAll('.map-ctrl-btn').forEach(b => b.classList.remove('on', 'on-col'));
+  btn.classList.add(currentRole === 'admin' ? 'on' : 'on-col');
+  renderLeafletMarkers();
+}
+
+let liveInterval;
+function startLiveSimulation() {
+  if (liveInterval) clearInterval(liveInterval);
+  liveInterval = setInterval(() => {
+    BINS.forEach(b => { if (!collectedBins.has(b.id)) { b.fill = Math.min(100, Math.max(0, Math.round(b.fill + (Math.random() - 0.35) * 1.8))); b.bat = Math.max(10, b.bat - (Math.random() > 0.97 ? 1 : 0)); } });
+    if (currentPage === 'dashboard') {
+      if (document.getElementById('s-full')) document.getElementById('s-full').textContent = binsFull().length;
+      if (document.getElementById('s-half')) document.getElementById('s-half').textContent = binsHalf().length;
+      if (document.getElementById('s-ok')) document.getElementById('s-ok').textContent = binsOk().length;
+      if (document.getElementById('s-avg')) document.getElementById('s-avg').textContent = avgFill() + '%';
+      refreshAlertsMini();
+    }
+    renderNav();
+    renderLeafletMarkers();
+  }, 5000);
+}
+
+function doLogout() {
+  document.getElementById('app').classList.remove('visible');
+  document.getElementById('auth-container').style.display = 'flex';
+  collectedBins.clear();
+  currentRole = 'admin';
+  applyRole();
+  renderNav();
+}
+</script>
+</body>
+</html>
